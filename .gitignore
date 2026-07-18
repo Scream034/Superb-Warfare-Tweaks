@@ -1,0 +1,32 @@
+# Gradle и сборка
+.gradle/
+build/
+bin/
+out/
+
+# Папка запуска Minecraft (содержит логи, сохранения, настройки)
+/run/
+
+# Логи и дампы ошибок JVM
+*.log
+hs_err_pid*
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Eclipse
+.metadata/
+.classpath
+.project
+.settings/
+.factorypath
+
+# VS Code
+.vscode/
+
+# Системные файлы
+.DS_Store
+Thumbs.db

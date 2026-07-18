@@ -1,0 +1,35 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mixins]]
+    config="sbw_tweaks.mixins.json"
+
+[[dependencies.sbw_tweaks]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.sbw_tweaks]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.sbw_tweaks]]
+    modId="superbwarfare"
+    mandatory=true
+    versionRange="[0.8.9,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[mods]]
+    modId="sbw_tweaks"
+    version="${mod_version}"
+    displayName="${mod_name}"
+    description="${mod_description}"
+    authors="${mod_authors}"
+    license="${mod_license}"

@@ -1,0 +1,105 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+}
+
+group = 'com.paralax.sbwtweaks'
+version = '1.0.0'
+
+base {
+    archivesName = 'sbw-tweaks'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
+}
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    runs {
+        client {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+            mods {
+                sbw_tweaks {
+                    source sourceSets.main
+                }
+            }
+        }
+    }
+}
+
+repositories {
+    flatDir {
+        dirs 'libs'
+    }
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.10'
+    compileOnly name: 'superbwarfare-0.8.9-final-mc1.20.1-6effe4385-all'
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+}
+
+// Манифест jar — регистрирует mixin конфиг (важно для Forge 1.20.1!)
+jar {
+    manifest {
+        attributes([
+            'Specification-Title'     : 'sbw_tweaks',
+            'Specification-Vendor'    : 'paralax034',
+            'Specification-Version'   : '1',
+            'Implementation-Title'    : project.name,
+            'Implementation-Version'  : project.version,
+            'Implementation-Vendor'   : 'paralax034',
+            'MixinConfigs'            : 'sbw_tweaks.mixins.json'
+        ])
+    }
+}
+
+// Путь к SRG маппингам для Mixin annotation processor
+afterEvaluate {
+    tasks.withType(JavaCompile).configureEach {
+        options.compilerArgs += [
+            '-AreobfSrgFile=' + project.file('build/createSrgToMcp/output.srg').absolutePath
+        ]
+    }
+
+    tasks.named('reobfJar').configure {
+        javaLauncher = javaToolchains.launcherFor {
+            languageVersion = JavaLanguageVersion.of(17)
+        }
+    }
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    var replaceProperties = [
+        minecraft_version      : '1.20.1',
+        minecraft_version_range: '[1.20.1, 1.21)',
+        forge_version          : '47',
+        forge_version_range    : '[47,)',
+        loader_version_range   : '[47,)',
+        mod_id                 : 'sbw_tweaks',
+        mod_name               : 'SBW Tweaks Addon',
+        mod_license            : 'MIT',
+        mod_version            : project.version,
+        mod_authors            : 'paralax034',
+        mod_description        : 'Adds muzzle flash dynamic lights to Superb Warfare.'
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.withType(JavaExec).configureEach {
+    jvmArgs '-Xmx2G'
+}
