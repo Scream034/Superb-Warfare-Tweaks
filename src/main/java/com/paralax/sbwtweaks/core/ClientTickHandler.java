@@ -11,11 +11,18 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+/**
+ * Handles client-side ticks to process and update dynamic block lighting sources.
+ */
+@SuppressWarnings("null")
 @Mod.EventBusSubscriber(modid = SbwTweaks.MOD_ID, value = Dist.CLIENT)
 public final class ClientTickHandler {
 
     private ClientTickHandler() {}
 
+    /**
+     * Triggers light engine updates for active dynamic light sources at the end of each client tick.
+     */
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
@@ -30,7 +37,7 @@ public final class ClientTickHandler {
 
         LevelLightEngine engine = level.getLightEngine();
 
-        // LongIterator — без боксинга, O(1) per element
+        // Optimized primitive long iterator avoiding object boxing overhead
         LongIterator it = LightPositionRegistry.activeIterator();
         while (it.hasNext()) {
             engine.checkBlock(BlockPos.of(it.nextLong()));

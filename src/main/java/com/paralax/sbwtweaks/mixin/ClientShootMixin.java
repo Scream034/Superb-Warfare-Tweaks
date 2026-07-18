@@ -12,6 +12,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+/**
+ * Mixin to capture client-side weapon shooting events to spawn dynamic muzzle flash lighting.
+ */
+@SuppressWarnings("null")
 @Mixin(value = ClientEventHandler.class, remap = false)
 public abstract class ClientShootMixin {
 
@@ -23,7 +27,7 @@ public abstract class ClientShootMixin {
 
         ItemStack stack = player.getMainHandItem();
 
-        // calculateFromStack вернёт null для лука/тазера/repair tool
+        // Returns null for non-gun weapons like bows, tasers, and repair tools
         FlashParams params = MuzzleFlashHelper.calculateFromStack(stack);
         if (params == null) return;
 
