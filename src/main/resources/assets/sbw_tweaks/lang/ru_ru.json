@@ -1,0 +1,46 @@
+{
+  "item.sbw_tweaks.strike_designator": "Целеуказатель артудара",
+
+  "gamerule.sbwMaxConcurrentStrikes": "Макс. одновременных артударов",
+  "gamerule.sbwMaxConcurrentStrikes.description": "Максимум активных обстрелов. 0 — отключить.",
+
+  "sbwtweaks.strike.invalid_nbt": "\u2718 Ошибка: некорректный NBT",
+  "sbwtweaks.strike.limit_reached": "\u2718 Лимит ударов исчерпан (sbwMaxConcurrentStrikes)",
+  "sbwtweaks.strike.no_target": "\u2718 Нет цели в радиусе %s м",
+  "sbwtweaks.strike.fired": "\u2620 Артудар | %s снар. | шаг %.1fс | R:%sб | %sм",
+
+  "sbwtweaks.strike.blocked.barrage": "\u2620 Обстрел идёт | осталось %s/%s | ~%sм %sс",
+  "sbwtweaks.strike.blocked.cooldown_time": "\u231b Перезарядка | ~%sм %sс",
+  "sbwtweaks.strike.blocked.unknown": "\u2718 Удар заблокирован",
+
+  "sbwtweaks.strike.charge.charging": "\u23f3 Наведение... %s%% | ~%sс",
+  "sbwtweaks.strike.cancel_charging": "\u23f3 Отмена обстрела... %s%% | ~%sс",
+  "sbwtweaks.strike.charge.released": "\u2718 Наведение отпущено",
+  "sbwtweaks.strike.charge.moved": "\u2718 Наведение сбито — вы двигались",
+  "sbwtweaks.strike.cancelled": "\u2714 Обстрел прерван",
+  "sbwtweaks.strike.cancel_too_early": "\u2718 Ещё нельзя отменить (нужно %s%%, сейчас %s%%)",
+  "sbwtweaks.strike.fired_uses": "\u2620 Артудар | %s снар. | %sм | Осталось: %s",
+  "sbwtweaks.strike.exhausted": "\u2718 Обстрелов не осталось — нужно пополнение",
+
+  "sbwtweaks.tooltip.shells": "\u2022 Снаряды: %s",
+  "sbwtweaks.tooltip.spread": "\u2022 Разброс: %s блоков",
+  "sbwtweaks.tooltip.interval": "\u2022 Интервал: %.1fс",
+  "sbwtweaks.tooltip.pattern": "\u2022 Паттерн: %s",
+  "sbwtweaks.tooltip.charge": "\u2022 Время наведения: %.1fс",
+  "sbwtweaks.tooltip.cancel": "\u2022 Время отмены: %.1fс",
+  "sbwtweaks.tooltip.cooldown": "\u2022 Перезарядка: %.1fс",
+  "sbwtweaks.tooltip.no_movement": "\u2022 \u26a0 Нельзя двигаться при наведении",
+  "sbwtweaks.tooltip.not_configured": "\u2022 Не настроен",
+  "sbwtweaks.tooltip.status.active": "\u26a1 АКТИВЕН | %s/%s снар. | ~%sс",
+  "sbwtweaks.tooltip.status.cooldown": "\u231b Перезарядка: ~%sс",
+  "sbwtweaks.tooltip.status.ready": "\u2714 ГОТОВ",
+  "sbwtweaks.tooltip.uses": "\u2022 Заряды: %s / %s",
+  "sbwtweaks.tooltip.cancel_after": "\u2022 Отмена доступна после: %s%%",
+  "sbwtweaks.tooltip.status.exhausted": "\u26d4 ИСЧЕРПАН — нужно пополнение",
+  "sbwtweaks.tooltip.uuid": "ID: %s",
+  "sbwtweaks.reload.received": "\u2714 Обстрелы пополнены (+%s)",
+
+  "sbwtweaks.hud.active": "\u2620 Обстрел | осталось %s/%s | ~%sм %sс",
+  "sbwtweaks.hud.cooldown": "\u231b Перезарядка | ~%sм %sс",
+  "sbwtweaks.hud.ready": "\u2714 Готов | Зажмите ПКМ для наведения"
+}

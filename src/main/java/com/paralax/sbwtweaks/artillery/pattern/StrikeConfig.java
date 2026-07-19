@@ -1,4 +1,4 @@
-package com.paralax.sbwtweaks.core.strike;
+package com.paralax.sbwtweaks.artillery.pattern;
 
 public record StrikeConfig(
                 int shellCount,

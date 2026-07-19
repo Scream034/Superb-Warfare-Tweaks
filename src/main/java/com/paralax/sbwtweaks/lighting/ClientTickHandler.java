@@ -1,4 +1,4 @@
-package com.paralax.sbwtweaks.core;
+package com.paralax.sbwtweaks.lighting;
 
 import com.paralax.sbwtweaks.SbwTweaks;
 import it.unimi.dsi.fastutil.longs.LongIterator;

@@ -1,4 +1,4 @@
-package com.paralax.sbwtweaks.core.strike;
+package com.paralax.sbwtweaks.artillery.pattern;
 
 import net.minecraft.world.phys.Vec3;
 
@@ -17,7 +17,8 @@ public enum SpreadPattern {
             List<Vec3> pts = new ArrayList<>(count);
             for (int i = 0; i < count; i++) {
                 double angle = rng.nextDouble() * TWO_PI;
-                double r = Math.abs(rng.nextGaussian()) * spread * 0.4;
+                // Clamp to spread radius so shells never land outside the configured area
+                double r = Math.min(Math.abs(rng.nextGaussian()) * spread * 0.4, spread);
                 pts.add(new Vec3(Math.cos(angle) * r, 0, Math.sin(angle) * r));
             }
             return pts;

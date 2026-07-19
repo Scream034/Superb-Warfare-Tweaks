@@ -1,8 +1,9 @@
 package com.paralax.sbwtweaks.mixin;
 
 import com.atsuishio.superbwarfare.event.ClientEventHandler;
-import com.paralax.sbwtweaks.core.MuzzleFlashHelper;
-import com.paralax.sbwtweaks.core.MuzzleFlashHelper.FlashParams;
+import com.paralax.sbwtweaks.lighting.MuzzleFlashHelper;
+import com.paralax.sbwtweaks.lighting.MuzzleFlashHelper.FlashParams;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;

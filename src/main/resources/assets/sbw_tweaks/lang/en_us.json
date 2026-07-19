@@ -1,0 +1,46 @@
+{
+  "item.sbw_tweaks.strike_designator": "Strike Designator",
+
+  "gamerule.sbwMaxConcurrentStrikes": "Max Concurrent Artillery Strikes",
+  "gamerule.sbwMaxConcurrentStrikes.description": "Maximum simultaneous barrages. 0 disables all strikes.",
+
+  "sbwtweaks.strike.invalid_nbt": "\u2718 Error: invalid item NBT",
+  "sbwtweaks.strike.limit_reached": "\u2718 Strike limit reached (sbwMaxConcurrentStrikes)",
+  "sbwtweaks.strike.no_target": "\u2718 No target within %s m",
+  "sbwtweaks.strike.fired": "\u2620 Artillery | %s shells | step %.1fs | R:%sb | %sm",
+
+  "sbwtweaks.strike.blocked.barrage": "\u2620 Barrage active | %s/%s remaining | ~%sm %ss",
+  "sbwtweaks.strike.blocked.cooldown_time": "\u231b Cooldown | ~%sm %ss",
+  "sbwtweaks.strike.blocked.unknown": "\u2718 Strike blocked",
+
+  "sbwtweaks.strike.charge.charging": "\u23f3 Targeting... %s%% | ~%ss",
+  "sbwtweaks.strike.cancel_charging": "\u23f3 Aborting barrage... %s%% | ~%ss",
+  "sbwtweaks.strike.charge.released": "\u2718 Targeting released",
+  "sbwtweaks.strike.charge.moved": "\u2718 Targeting disrupted \u2014 you moved",
+  "sbwtweaks.strike.cancelled": "\u2714 Barrage aborted",
+  "sbwtweaks.strike.cancel_too_early": "\u2718 Cannot abort yet (need %s%%, currently %s%%)",
+  "sbwtweaks.strike.fired_uses": "\u2620 Artillery | %s shells | %sm | Uses left: %s",
+  "sbwtweaks.strike.exhausted": "\u2718 No strikes remaining — needs resupply",
+
+  "sbwtweaks.tooltip.shells": "\u2022 Shells: %s",
+  "sbwtweaks.tooltip.spread": "\u2022 Spread: %s blocks",
+  "sbwtweaks.tooltip.interval": "\u2022 Interval: %.1fs",
+  "sbwtweaks.tooltip.pattern": "\u2022 Pattern: %s",
+  "sbwtweaks.tooltip.charge": "\u2022 Charge time: %.1fs",
+  "sbwtweaks.tooltip.cancel": "\u2022 Cancel time: %.1fs",
+  "sbwtweaks.tooltip.cooldown": "\u2022 Cooldown: %.1fs",
+  "sbwtweaks.tooltip.no_movement": "\u2022 \u26a0 No movement during charge",
+  "sbwtweaks.tooltip.not_configured": "\u2022 Not configured",
+  "sbwtweaks.tooltip.status.active": "\u26a1 ACTIVE | %s/%s shells | ~%ss",
+  "sbwtweaks.tooltip.status.cooldown": "\u231b Cooldown: ~%ss",
+  "sbwtweaks.tooltip.status.ready": "\u2714 READY",
+  "sbwtweaks.tooltip.uses": "\u2022 Uses: %s / %s",
+  "sbwtweaks.tooltip.cancel_after": "\u2022 Cancel available after: %s%%",
+  "sbwtweaks.tooltip.status.exhausted": "\u26d4 EXHAUSTED — needs resupply",
+  "sbwtweaks.tooltip.uuid": "ID: %s",
+  "sbwtweaks.reload.received": "\u2714 Strikes reloaded (+%s)",
+
+  "sbwtweaks.hud.active": "\u2620 Barrage | %s/%s remaining | ~%sm %ss",
+  "sbwtweaks.hud.cooldown": "\u231b Cooldown | ~%sm %ss",
+  "sbwtweaks.hud.ready": "\u2714 Ready | Hold RMB to target"
+}

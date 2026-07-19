@@ -1,4 +1,4 @@
-package com.paralax.sbwtweaks.core;
+package com.paralax.sbwtweaks.lighting;
 
 import it.unimi.dsi.fastutil.longs.Long2LongMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;

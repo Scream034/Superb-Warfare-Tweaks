@@ -1,7 +1,8 @@
 package com.paralax.sbwtweaks.mixin;
 
 import com.atsuishio.superbwarfare.entity.projectile.FastThrowableProjectile;
-import com.paralax.sbwtweaks.core.ProjectileLightHelper;
+import com.paralax.sbwtweaks.lighting.ProjectileLightHelper;
+
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;

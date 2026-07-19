@@ -1,4 +1,4 @@
-package com.paralax.sbwtweaks.core;
+package com.paralax.sbwtweaks.lighting;
 
 import com.atsuishio.superbwarfare.entity.projectile.*;
 import net.minecraft.client.Minecraft;

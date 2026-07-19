@@ -1,17 +1,51 @@
 # SBW Tweaks
 
-A performance-optimized, client-side Forge 1.20.1 add-on for the **Superb Warfare** mod that introduces lightweight dynamic lighting and a configurable data-driven artillery strike system.
+A server-side addon mod for [Super Bandwidth Warfare](https://github.com/Mercurows/SuperbWarfare) (Minecraft Forge 1.20.1).
 
 ## Features
 
-### 1. Dynamic Lighting Engine Injection
-Injects optimized real-time block lighting using a custom light position registry and Mixins, avoiding heavy third-party lighting library dependencies:
-* **Muzzle Flashes:** Spawn directional light flashes along weapon barrels, dynamically scaling based on weapon stats (damage, RPM, bolt action) and attachments (suppressors, flash hiders).
-* **Projectile Trails:** Bullets, mortar shells, and rocket trails emit real-time moving light sources.
-* **Explosion Flashes:** Spherical light sources that decay quadratically from the epicenter, featuring distance-based culling to safeguard game performance.
+### Artillery Strike System
+Configurable hold-to-activate artillery barrages with full datapack integration.
 
-### 2. Configurable Artillery Strike System
-A highly customizable server-side mortar strike handler integrated with the `Clock` item:
-* **Inputs:** Right-click to cycle presets, Shift + Right-click to call down a strike on the target block.
-* **Presets:** Includes hardcoded defaults (Precise, Rapid, Sector, Ring Barrage, Carpet Bombing, Chaos) which are fully customizable via JSON files located in `data/sbw_tweaks/strike_presets/`.
-* **Patterns:** Configurable spread patterns (Gaussian, Random, Chessboard, Sector, Ring).
+- **Custom item** (`sbw_tweaks:strike_designator`) — non-stackable, hold-to-charge controller
+- **NBT-driven** — all parameters configured per-item, no hardcoded presets
+- **5 spread patterns** — Gaussian, Random, Chessboard, Sector, Ring
+- **Limited uses** with durability bar and server-refill command
+- **Hold-to-cancel** active barrages with configurable minimum progress threshold
+- **Global concurrency limit** via `sbwMaxConcurrentStrikes` gamerule
+- **Full command suite** for admins and datapack scripting
+
+### Dynamic Lighting
+Client-side muzzle flash and projectile trail lighting via light engine mixin.
+
+- Directional muzzle flash scaled by weapon stats and attachments
+- Projectile trail lights for rockets, shells, and bullets
+- Spherical explosion flash with quadratic decay
+- Suppressor and flash hider support
+- Distance-based culling for performance
+
+## Requirements
+
+- Minecraft 1.20.1
+- Forge 47+
+- [Super Bandwidth Warfare](https://github.com/Mercurows/SuperbWarfare) 0.8.9+
+
+## Installation
+
+Drop the `.jar` into the `mods/` folder alongside Super Bandwidth Warfare.
+
+## Quick Start
+
+```mcfunction
+# Give a strike designator with 3 uses
+give @p sbw_tweaks:strike_designator{SbwStrike:{shells:20,spread:30.0d,interval:40,max_uses:3,charge_ticks:60,pattern:"GAUSSIAN"}} 1
+
+# Fire a barrage from a datapack
+sbwtweaks strike raw 100 64 -200 30 50 60 GAUSSIAN
+
+# Refill a player's designator
+sbwtweaks strike reload PlayerName 2
+
+# Cancel all active barrages
+sbwtweaks strike cancel all
+```

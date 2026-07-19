@@ -1,4 +1,4 @@
-package com.paralax.sbwtweaks.core;
+package com.paralax.sbwtweaks.lighting;
 
 import com.atsuishio.superbwarfare.data.gun.GunData;
 import com.atsuishio.superbwarfare.data.gun.GunProp;

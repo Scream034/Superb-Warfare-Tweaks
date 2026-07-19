@@ -1,9 +1,10 @@
 package com.paralax.sbwtweaks.mixin;
 
 import com.atsuishio.superbwarfare.entity.projectile.ProjectileEntity;
-import com.paralax.sbwtweaks.core.MuzzleFlashHelper;
-import com.paralax.sbwtweaks.core.MuzzleFlashHelper.FlashParams;
-import com.paralax.sbwtweaks.core.ProjectileLightHelper;
+import com.paralax.sbwtweaks.lighting.MuzzleFlashHelper;
+import com.paralax.sbwtweaks.lighting.ProjectileLightHelper;
+import com.paralax.sbwtweaks.lighting.MuzzleFlashHelper.FlashParams;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
