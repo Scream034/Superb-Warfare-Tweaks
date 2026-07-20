@@ -1,9 +1,10 @@
 package com.paralax.sbwtweaks.mixin;
 
 import com.atsuishio.superbwarfare.entity.projectile.ProjectileEntity;
-import com.paralax.sbwtweaks.core.MuzzleFlashHelper;
-import com.paralax.sbwtweaks.core.MuzzleFlashHelper.FlashParams;
-import com.paralax.sbwtweaks.core.ProjectileLightHelper;
+import com.paralax.sbwtweaks.lighting.MuzzleFlashHelper;
+import com.paralax.sbwtweaks.lighting.ProjectileLightHelper;
+import com.paralax.sbwtweaks.lighting.MuzzleFlashHelper.FlashParams;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -14,6 +15,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+/**
+ * Mixin to inject launch flashes and flying trails for standard bullet projectiles.
+ */
+@SuppressWarnings("null")
 @Mixin(value = ProjectileEntity.class, remap = false)
 public abstract class ProjectileMixin {
 
@@ -23,7 +28,7 @@ public abstract class ProjectileMixin {
         Level level = self.level();
         if (!level.isClientSide()) return;
 
-        // Вспышка выстрела — только чужие, только tick 1
+        // ---- Tick 1: Muzzle Flash (Other Players Only) ----
         if (self.tickCount == 1) {
             Entity owner = self.getOwner();
             if (owner != Minecraft.getInstance().player
@@ -37,7 +42,7 @@ public abstract class ProjectileMixin {
             }
         }
 
-        // Трассер — каждый тик
+        // ---- Every Tick: Flying Tracer Trail Light ----
         ProjectileLightHelper.emitTrailLight(self);
     }
 }

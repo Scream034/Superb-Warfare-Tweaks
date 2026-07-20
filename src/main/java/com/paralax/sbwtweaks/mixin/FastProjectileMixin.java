@@ -1,9 +1,10 @@
 package com.paralax.sbwtweaks.mixin;
 
 import com.atsuishio.superbwarfare.entity.projectile.FastThrowableProjectile;
-import com.paralax.sbwtweaks.core.MuzzleFlashHelper;
-import com.paralax.sbwtweaks.core.MuzzleFlashHelper.FlashParams;
-import com.paralax.sbwtweaks.core.ProjectileLightHelper;
+import com.paralax.sbwtweaks.lighting.MuzzleFlashHelper;
+import com.paralax.sbwtweaks.lighting.ProjectileLightHelper;
+import com.paralax.sbwtweaks.lighting.MuzzleFlashHelper.FlashParams;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -14,6 +15,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+/**
+ * Mixin to inject launch flashes and flying trails for fast-moving rocket projectiles.
+ */
+@SuppressWarnings("null")
 @Mixin(value = FastThrowableProjectile.class, remap = false)
 public abstract class FastProjectileMixin {
 
@@ -23,12 +28,12 @@ public abstract class FastProjectileMixin {
         Level level = self.level();
         if (!level.isClientSide()) return;
 
-        // ---- Tick 1: вспышка запуска ----
+        // ---- Tick 1: Launch Flash ----
         if (self.tickCount == 1) {
             Entity owner = ((FastThrowableProjectile) (Object) this).getOwner();
             boolean isLocal = (owner == Minecraft.getInstance().player);
 
-            // Ракеты/снаряды — своя вспышка запуска (сопло), для всех включая себя
+            // Rockets / shells spawn their own specific nozzle launch flash
             FlashParams launchFlash = ProjectileLightHelper.getLaunchFlash(self);
             if (launchFlash != null) {
                 Vec3 pos = self.position();
@@ -36,7 +41,7 @@ public abstract class FastProjectileMixin {
                 MuzzleFlashHelper.spawnFlashDirectional(pos, dir, launchFlash);
             }
 
-            // Для снарядов без своей вспышки (гранаты и т.п.) — берём из оружия владельца
+            // For generic fast projectiles (grenades), inherit parameters from owner weapon
             if (launchFlash == null && !isLocal && owner instanceof LivingEntity living) {
                 FlashParams gunFlash = MuzzleFlashHelper.calculateFromOwner(living);
                 if (gunFlash != null) {
@@ -46,7 +51,7 @@ public abstract class FastProjectileMixin {
             }
         }
 
-        // ---- Каждый тик: свечение в полёте ----
+        // ---- Every Tick: Flying Trail Light ----
         ProjectileLightHelper.emitTrailLight(self);
     }
 }

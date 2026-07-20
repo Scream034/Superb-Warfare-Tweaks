@@ -1,4 +1,4 @@
-package com.paralax.sbwtweaks.core;
+package com.paralax.sbwtweaks.lighting;
 
 import com.atsuishio.superbwarfare.data.gun.GunData;
 import com.atsuishio.superbwarfare.data.gun.GunProp;
@@ -12,15 +12,20 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.phys.Vec3;
 
+/**
+ * Utility helper to calculate and spawn directional muzzle flash lighting effects
+ * based on weapon statistics, attachments, and firing entities.
+ */
+@SuppressWarnings("null")
 public final class MuzzleFlashHelper {
 
     private MuzzleFlashHelper() {}
 
     public record FlashParams(int maxLevel, int minLevel, int duration) {}
 
-    // =============================================
-    // Направленная вспышка: 6 точек вдоль ствола
-    // =============================================
+    /**
+     * Spawns a directional flash along the barrel using multiple points of diminishing intensity.
+     */
     public static void spawnFlashDirectional(Vec3 origin, Vec3 direction, FlashParams params) {
         if (params.maxLevel() <= 0) return;
 
@@ -30,8 +35,7 @@ public final class MuzzleFlashHelper {
 
         Vec3 dir = direction.normalize();
 
-        // Расстояния и множители яркости:
-        // Много точек близко = ярко у дула, тает вдаль
+        // Offsets along the barrel direction and corresponding light scaling factors
         double[] offsets     = { 0.5, 1.0, 1.5, 2.5, 3.5, 5.0 };
         double[] multipliers = { 1.0, 0.9, 0.75, 0.55, 0.3, 0.15 };
 
@@ -47,20 +51,23 @@ public final class MuzzleFlashHelper {
         }
     }
 
-    // =============================================
-    // Расчёт по GunData (полные данные + обвесы)
-    // =============================================
+    /**
+     * Calculates flash parameters from a weapon's GunData, factoring in active attachments.
+     */
     public static FlashParams calculateFromGunData(GunData data) {
         int barrelType = data.attachment.get(AttachmentType.BARREL);
         return calculateFromStats(
             data.get(GunProp.DAMAGE),
             data.get(GunProp.RPM),
             data.get(GunProp.BOLT_ACTION_TIME),
-            barrelType == 2,  // глушитель
-            barrelType == 1   // пламегаситель
+            barrelType == 2,  // Silencer / Suppressor
+            barrelType == 1   // Flash hider
         );
     }
 
+    /**
+     * Calculates flash parameters based on raw weapon attributes and attachments.
+     */
     public static FlashParams calculateFromStats(
             double damage, double rpm, int boltActionTime,
             boolean isSilenced, boolean isFlashHider) {
@@ -77,14 +84,14 @@ public final class MuzzleFlashHelper {
             maxLevel = 7;  minLevel = 3; duration = 2;
         }
 
-        // Болтовки — приглушённее
+        // Bolt action weapons produce slightly dampened flashes
         if (boltActionTime > 0) {
             maxLevel = Math.min(maxLevel, 11);
             minLevel = Math.min(minLevel, 6);
             duration = Math.max(duration - 1, 2);
         }
 
-        // Обвесы
+        // Attachments
         if (isSilenced) {
             maxLevel = Math.min(maxLevel, 4);
             minLevel = 1;
@@ -94,7 +101,7 @@ public final class MuzzleFlashHelper {
             minLevel = Math.max(minLevel / 2, 1);
         }
 
-        // Высокий RPM
+        // High RPM weapons have slightly shorter individual flash durations
         if (rpm > 600 && !isSilenced) {
             duration = Math.max(duration - 1, 1);
         }
@@ -102,14 +109,13 @@ public final class MuzzleFlashHelper {
         return new FlashParams(maxLevel, minLevel, duration);
     }
 
-    // =============================================
-    // Расчёт по ItemStack (для любого LivingEntity)
-    // Возвращает null если это не оружие или без вспышки
-    // =============================================
+    /**
+     * Calculates flash parameters from an ItemStack, returns null if not applicable.
+     */
     public static FlashParams calculateFromStack(ItemStack stack) {
         if (!(stack.getItem() instanceof GunItem)) return null;
 
-        // Без вспышки
+        // Blacklist weapons with no muzzle flash
         if (stack.is(ModItems.BOCEK.get())
             || stack.is(ModItems.TASER.get())
             || stack.is(ModItems.REPAIR_TOOL.get())) {
@@ -119,9 +125,9 @@ public final class MuzzleFlashHelper {
         return calculateFromGunData(GunData.from(stack));
     }
 
-    // =============================================
-    // Хелпер: взять ItemStack из рук LivingEntity
-    // =============================================
+    /**
+     * Helper to calculate flash parameters from the entity's main hand item.
+     */
     public static FlashParams calculateFromOwner(LivingEntity owner) {
         return calculateFromStack(owner.getMainHandItem());
     }
