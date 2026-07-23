@@ -5,14 +5,8 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "sbw_tweaks.refmap.json",
   "mixins": [
-    "LightEngineMixin"
   ],
   "client": [
-    "ClientShootMixin",
-    "ProjectileMixin",
-    "FastProjectileMixin",
-    "RocketExplosionFlashMixin",
-    "BulletExplosionFlashMixin"
   ],
   "injectors": {
     "defaultRequire": 1

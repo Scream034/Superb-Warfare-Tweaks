@@ -15,7 +15,7 @@ Configurable hold-to-activate artillery barrages with full datapack integration.
 - **Global concurrency limit** via `sbwMaxConcurrentStrikes` gamerule
 - **Full command suite** for admins and datapack scripting
 
-### Dynamic Lighting
+### Dynamic Lighting (sbw contains by me)
 Client-side muzzle flash and projectile trail lighting via light engine mixin.
 
 - Directional muzzle flash scaled by weapon stats and attachments

@@ -15,6 +15,8 @@ import com.paralax.sbwtweaks.artillery.StrikeNbtReader.ParsedStrike;
 import com.paralax.sbwtweaks.artillery.StrikeRegistry;
 import com.paralax.sbwtweaks.artillery.StrikeTracker;
 import com.paralax.sbwtweaks.artillery.StrikeTracker.BarrageStatus;
+import com.paralax.sbwtweaks.artillery.pattern.ShellMixEntry;
+import com.paralax.sbwtweaks.artillery.pattern.ShellType;
 import com.paralax.sbwtweaks.artillery.pattern.SpreadPattern;
 import com.paralax.sbwtweaks.artillery.pattern.StrikeConfig;
 import com.paralax.sbwtweaks.init.ModItems;
@@ -39,6 +41,7 @@ import net.minecraftforge.fml.common.Mod;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -49,8 +52,8 @@ import java.util.UUID;
  *
  * <h3>Gameplay</h3>
  * <ul>
- *   <li>{@code raw <pos> <shells> <spread> <interval> [pattern]}
- *       — fire a barrage at explicit coordinates</li>
+ *   <li>{@code raw <pos> <shells> <spread> <interval> [pattern] [burst] [azMin] [azMax] [dist]}
+ *       — fire a barrage at explicit coordinates with optional ballistic params</li>
  *   <li>{@code cancel all} — cancel all active barrages</li>
  *   <li>{@code cancel <uuid>} — cancel a specific barrage</li>
  *   <li>{@code reload <player> [amount] [uuid]} — refill designator uses</li>
@@ -61,11 +64,13 @@ import java.util.UUID;
  * <ul>
  *   <li>{@code debug fire} — force-fire the held designator at aim target</li>
  *   <li>{@code debug cancel} — force-cancel the held designator's barrage</li>
- *   <li>{@code debug finish} — instantly complete the held barrage
- *       (removes pending shells, frees slot)</li>
+ *   <li>{@code debug finish} — instantly complete the held barrage</li>
  *   <li>{@code debug refill} — restore uses to max</li>
  *   <li>{@code debug info} — dump full item state to chat</li>
  * </ul>
+ *
+ * @author paralax
+ * @since 1.0.0
  */
 @Mod.EventBusSubscriber(modid = SbwTweaks.MOD_ID)
 public final class StrikeCommand {
@@ -74,8 +79,17 @@ public final class StrikeCommand {
 
     private static final int PERM = 2;
 
+    /** Bit flags for optional argument presence in raw command. */
+    private static final int HAS_NONE     = 0;
+    private static final int HAS_PATTERN  = 1;
+    private static final int HAS_BURST    = 2;
+    private static final int HAS_AZIMUTH  = 4;
+    private static final int HAS_DIST     = 8;
+
     /**
      * Registers the full command tree on server start.
+     *
+     * @param event the command registration event
      */
     @SubscribeEvent
     public static void onRegister(RegisterCommandsEvent event) {
@@ -85,18 +99,54 @@ public final class StrikeCommand {
 
     private static void register(@Nonnull CommandDispatcher<CommandSourceStack> d) {
         d.register(
-            Commands.literal("sbwtweaks").requires(s -> s.hasPermission(PERM))
+            Commands.literal("sbwt").requires(s -> s.hasPermission(PERM))
                 .then(Commands.literal("strike")
 
                     // --- raw ---
                     .then(Commands.literal("raw")
                         .then(Commands.argument("pos", Vec3Argument.vec3())
                             .then(Commands.argument("shells", IntegerArgumentType.integer(1, 200))
-                                .then(Commands.argument("spread", DoubleArgumentType.doubleArg(0.5, 200))
+                                .then(Commands.argument("spread", DoubleArgumentType.doubleArg(
+                                        0.5, StrikeNbtReader.MAX_SPREAD))
                                     .then(Commands.argument("interval", IntegerArgumentType.integer(1, 1200))
+
+                                        // interval only
+                                        .executes(ctx -> rawStrike(ctx, HAS_NONE))
+
                                         .then(Commands.argument("pattern", StringArgumentType.word())
-                                            .executes(ctx -> rawStrike(ctx, true)))
-                                        .executes(ctx -> rawStrike(ctx, false)))))))
+
+                                            // interval + pattern
+                                            .executes(ctx -> rawStrike(ctx, HAS_PATTERN))
+
+                                            .then(Commands.argument("burst", IntegerArgumentType.integer(
+                                                    1, StrikeNbtReader.MAX_BURST_SIZE))
+
+                                                // interval + pattern + burst
+                                                .executes(ctx -> rawStrike(ctx, HAS_PATTERN | HAS_BURST))
+
+                                                .then(Commands.argument("azMin", DoubleArgumentType.doubleArg(0, 360))
+                                                    .then(Commands.argument("azMax", DoubleArgumentType.doubleArg(0, 360))
+
+                                                        // + azimuth
+                                                        .executes(ctx -> rawStrike(ctx,
+                                                                HAS_PATTERN | HAS_BURST | HAS_AZIMUTH))
+
+                                                        .then(Commands.argument("dist", DoubleArgumentType.doubleArg(
+                                                                10, StrikeNbtReader.MAX_FLIGHT_DIST))
+
+                                                            // + azimuth + dist
+                                                            .executes(ctx -> rawStrike(ctx,
+                                                                    HAS_PATTERN | HAS_BURST | HAS_AZIMUTH | HAS_DIST))
+                                                        )
+                                                    )
+                                                )
+                                            )
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
 
                     // --- cancel ---
                     .then(Commands.literal("cancel")
@@ -138,7 +188,7 @@ public final class StrikeCommand {
     // RAW
     // =====================================================================
 
-    private static int rawStrike(CommandContext<CommandSourceStack> ctx, boolean hasPat)
+    private static int rawStrike(CommandContext<CommandSourceStack> ctx, int flags)
             throws CommandSyntaxException {
 
         CommandSourceStack src = ctx.getSource();
@@ -148,8 +198,9 @@ public final class StrikeCommand {
         double spread = DoubleArgumentType.getDouble(ctx, "spread");
         int interval = IntegerArgumentType.getInteger(ctx, "interval");
 
+        // --- Pattern ---
         SpreadPattern pat = SpreadPattern.GAUSSIAN;
-        if (hasPat) {
+        if ((flags & HAS_PATTERN) != 0) {
             try {
                 pat = SpreadPattern.valueOf(
                         StringArgumentType.getString(ctx, "pattern").toUpperCase());
@@ -160,6 +211,20 @@ public final class StrikeCommand {
             }
         }
 
+        // --- Burst ---
+        int burst = ((flags & HAS_BURST) != 0)
+                ? IntegerArgumentType.getInteger(ctx, "burst") : 1;
+
+        // --- Azimuth ---
+        double azMin = ((flags & HAS_AZIMUTH) != 0)
+                ? DoubleArgumentType.getDouble(ctx, "azMin") : 0.0;
+        double azMax = ((flags & HAS_AZIMUTH) != 0)
+                ? DoubleArgumentType.getDouble(ctx, "azMax") : 360.0;
+
+        // --- Flight distance ---
+        double dist = ((flags & HAS_DIST) != 0)
+                ? DoubleArgumentType.getDouble(ctx, "dist") : 300.0;
+
         if (!StrikeRegistry.tryAcquire(server, src.getTextName())) {
             src.sendFailure(Component.literal(
                     "Limit reached (sbwMaxConcurrentStrikes="
@@ -168,17 +233,34 @@ public final class StrikeCommand {
         }
 
         ServerLevel level = src.getLevel();
+
+        // Default HE shell type for command-triggered strikes
+        ShellMixEntry defaultHE = new ShellMixEntry(
+                ShellType.HE, 1,
+                55f, 75f, 80f, 100f, 5.5f, 7f, -1);
+
         StrikeConfig cfg = new StrikeConfig(
                 shells, 0, spread, pat,
                 1, 1, 60, 85,
-                55f, 75f, 80f, 100f, 5.5f, 7f);
+                burst, 0, 0,
+                List.of(defaultHE),
+                azMin, azMax,
+                dist, dist, 3.0);
 
+        UUID strikeUUID = UUID.randomUUID();
         ArtilleryStrikeHandler.scheduleFixedIntervalStrike(
-                level, pos, null, cfg, interval, UUID.randomUUID());
+                level, pos, null, cfg, interval, strikeUUID);
+
+        String azInfo = ((flags & HAS_AZIMUTH) != 0)
+                ? " az=" + (int) azMin + "°–" + (int) azMax + "°"
+                : " az=ALL";
+        String distInfo = " dist=" + (int) dist + "b";
 
         src.sendSuccess(() -> Component.literal(
-                "[SBW] Strike: " + shells + " shells at "
-                + (int) pos.x + "," + (int) pos.y + "," + (int) pos.z)
+                "[SBW] Strike: " + shells + " shells"
+                + (burst > 1 ? " (burst=" + burst + ")" : "")
+                + " at " + (int) pos.x + "," + (int) pos.y + "," + (int) pos.z
+                + azInfo + distInfo)
                 .withStyle(ChatFormatting.GREEN), true);
         return 1;
     }
@@ -358,7 +440,9 @@ public final class StrikeCommand {
         ctx.getSource().sendSuccess(() -> Component.literal(
                 "[SBW Debug] Force-fired at "
                 + (int) target.x + "," + (int) target.y + "," + (int) target.z
-                + " | UUID=" + StrikeNbtReader.shortUUID(parsed.strikeUUID()))
+                + " | UUID=" + StrikeNbtReader.shortUUID(parsed.strikeUUID())
+                + " | az=" + parsed.config().azimuthDisplay()
+                + " | dist=" + parsed.config().flightDistDisplay())
                 .withStyle(ChatFormatting.LIGHT_PURPLE), true);
 
         SbwTweaks.LOGGER.info("[SBW Debug] Force-fire by '{}' UUID={}",
@@ -368,7 +452,6 @@ public final class StrikeCommand {
 
     /**
      * Force-cancels the held designator's active barrage.
-     * Removes all pending shells and frees the concurrency slot.
      */
     private static int debugCancel(CommandContext<CommandSourceStack> ctx)
             throws CommandSyntaxException {
@@ -377,7 +460,6 @@ public final class StrikeCommand {
         if (parsed == null) return 0;
 
         UUID uuid = parsed.strikeUUID();
-
         if (!StrikeTracker.isActive(uuid)) {
             ctx.getSource().sendFailure(Component.literal(
                     "[SBW Debug] No active barrage for this item.")
@@ -386,7 +468,6 @@ public final class StrikeCommand {
         }
 
         ArtilleryStrikeHandler.cancelStrikeByUUID(uuid);
-
         ctx.getSource().sendSuccess(() -> Component.literal(
                 "[SBW Debug] Barrage cancelled: " + StrikeNbtReader.shortUUID(uuid))
                 .withStyle(ChatFormatting.LIGHT_PURPLE), true);
@@ -394,9 +475,7 @@ public final class StrikeCommand {
     }
 
     /**
-     * Instantly completes the held designator's barrage by removing all
-     * pending shells and cleaning up tracker/registry state.
-     * Unlike cancel, this simulates "all shells already landed".
+     * Instantly completes the held designator's barrage.
      */
     private static int debugFinish(CommandContext<CommandSourceStack> ctx)
             throws CommandSyntaxException {
@@ -405,7 +484,6 @@ public final class StrikeCommand {
         if (parsed == null) return 0;
 
         UUID uuid = parsed.strikeUUID();
-
         if (!StrikeTracker.isActive(uuid)) {
             ctx.getSource().sendFailure(Component.literal(
                     "[SBW Debug] No active barrage for this item.")
@@ -414,7 +492,6 @@ public final class StrikeCommand {
         }
 
         ArtilleryStrikeHandler.cancelStrikeByUUID(uuid);
-
         ctx.getSource().sendSuccess(() -> Component.literal(
                 "[SBW Debug] Barrage force-finished: " + StrikeNbtReader.shortUUID(uuid))
                 .withStyle(ChatFormatting.LIGHT_PURPLE), true);
@@ -423,7 +500,6 @@ public final class StrikeCommand {
 
     /**
      * Restores the held designator's uses to max_uses.
-     * Works even if max_uses is 0 (no-op in that case).
      */
     private static int debugRefill(CommandContext<CommandSourceStack> ctx)
             throws CommandSyntaxException {
@@ -450,7 +526,6 @@ public final class StrikeCommand {
         }
 
         int result = StrikeNbtReader.addUses(stack, toAdd);
-
         ctx.getSource().sendSuccess(() -> Component.literal(
                 "[SBW Debug] Refilled to " + result + "/" + parsed.maxUses())
                 .withStyle(ChatFormatting.LIGHT_PURPLE), true);
@@ -458,8 +533,8 @@ public final class StrikeCommand {
     }
 
     /**
-     * Dumps all readable information about the held designator to chat.
-     * Includes NBT config, live barrage status, cooldown state, and uses.
+     * Dumps all readable information about the held designator to chat,
+     * including ballistic trajectory parameters.
      */
     private static int debugInfo(CommandContext<CommandSourceStack> ctx)
             throws CommandSyntaxException {
@@ -470,6 +545,7 @@ public final class StrikeCommand {
         CommandSourceStack src = ctx.getSource();
         UUID uuid = p.strikeUUID();
         long tick = ArtilleryStrikeHandler.getServerTick();
+        StrikeConfig cfg = p.config();
 
         src.sendSuccess(() -> Component.literal("=== Strike Designator Debug ===")
                 .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), false);
@@ -478,11 +554,44 @@ public final class StrikeCommand {
                 "UUID: " + uuid).withStyle(ChatFormatting.GRAY), false);
 
         src.sendSuccess(() -> Component.literal(
-                "Shells: " + p.config().shellCount()
-                + " | Spread: " + (int) p.config().spread() + "b"
+                "Shells: " + cfg.shellCount()
+                + " | Spread: " + (int) cfg.spread() + "b"
                 + " | Interval: " + (p.interval() / 20.0) + "s"
-                + " | Pattern: " + p.config().pattern().displayName)
+                + " | Pattern: " + cfg.pattern().displayName)
                 .withStyle(ChatFormatting.WHITE), false);
+
+        // Ballistic info
+        src.sendSuccess(() -> Component.literal(
+                "Azimuth: " + cfg.azimuthDisplay()
+                + " | Dist: " + cfg.flightDistDisplay()
+                + " | Speed: " + String.format("%.1f", cfg.flightSpeed()) + " b/t"
+                + " | Height: " + (int) cfg.spawnHeightMin() + "–" + (int) cfg.spawnHeightMax() + "b")
+                .withStyle(ChatFormatting.DARK_GREEN), false);
+
+        // Burst info
+        if (cfg.burstSize() > 1) {
+            src.sendSuccess(() -> Component.literal(
+                    "Burst: " + cfg.burstSize() + "/wave"
+                    + " | Jitter: " + cfg.burstJitterMin() + "-" + cfg.burstJitterMax() + "t")
+                    .withStyle(ChatFormatting.AQUA), false);
+        }
+
+        // Shell types info
+        if (cfg.isMixed()) {
+            StringBuilder sb = new StringBuilder("Shell Mix: ");
+            for (ShellMixEntry e : cfg.shellTypes()) {
+                sb.append(e.type().displayName)
+                  .append("(w=").append(e.weight()).append(") ");
+            }
+            String mixStr = sb.toString().trim();
+            src.sendSuccess(() -> Component.literal(mixStr)
+                    .withStyle(ChatFormatting.GOLD), false);
+        } else {
+            ShellMixEntry primary = cfg.primaryShellType();
+            src.sendSuccess(() -> Component.literal(
+                    "Shell Type: " + primary.type().displayName)
+                    .withStyle(ChatFormatting.GOLD), false);
+        }
 
         src.sendSuccess(() -> Component.literal(
                 "Charge: " + (p.chargeTicks() / 20.0) + "s"
@@ -496,15 +605,18 @@ public final class StrikeCommand {
                 + " | Cooldown: " + (p.cooldown() / 20.0) + "s")
                 .withStyle(ChatFormatting.WHITE), false);
 
-        src.sendSuccess(() -> Component.literal(
-                "Damage: " + p.config().damageMin() + "-" + p.config().damageMax()
-                + " | ExpDmg: " + p.config().explosionDamageMin() + "-" + p.config().explosionDamageMax()
-                + " | Radius: " + p.config().explosionRadiusMin() + "-" + p.config().explosionRadiusMax())
-                .withStyle(ChatFormatting.WHITE), false);
-
-        src.sendSuccess(() -> Component.literal(
-                "Height: " + p.config().spawnHeightMin() + "-" + p.config().spawnHeightMax())
-                .withStyle(ChatFormatting.WHITE), false);
+        // Damage info per type
+        for (ShellMixEntry e : cfg.shellTypes()) {
+            src.sendSuccess(() -> Component.literal(
+                    "[" + e.type().displayName + "] Dmg: "
+                    + e.damageMin() + "-" + e.damageMax()
+                    + " | ExpDmg: " + e.explosionDamageMin() + "-" + e.explosionDamageMax()
+                    + " | Rad: " + e.explosionRadiusMin() + "-" + e.explosionRadiusMax()
+                    + (e.type() == ShellType.SMOKE
+                        ? " | Color: #" + Integer.toHexString(e.effectiveSmokeColor())
+                        : ""))
+                    .withStyle(ChatFormatting.WHITE), false);
+        }
 
         // Uses
         if (p.maxUses() > 0) {

@@ -21,6 +21,7 @@
   "sbwtweaks.strike.cancel_too_early": "\u2718 Cannot abort yet (need %s%%, currently %s%%)",
   "sbwtweaks.strike.fired_uses": "\u2620 Artillery | %s shells | %sm | Uses left: %s",
   "sbwtweaks.strike.exhausted": "\u2718 No strikes remaining — needs resupply",
+  "sbwtweaks.strike.charge.looked": "§c⚠ Charge cancelled — camera moved!",
 
   "sbwtweaks.tooltip.shells": "\u2022 Shells: %s",
   "sbwtweaks.tooltip.spread": "\u2022 Spread: %s blocks",
@@ -39,6 +40,14 @@
   "sbwtweaks.tooltip.status.exhausted": "\u26d4 EXHAUSTED — needs resupply",
   "sbwtweaks.tooltip.uuid": "ID: %s",
   "sbwtweaks.reload.received": "\u2714 Strikes reloaded (+%s)",
+  "sbwtweaks.tooltip.burst": "§f⚡ Burst: %s shells/wave",
+  "sbwtweaks.tooltip.burst_jitter": "§f  Jitter: %s-%s ticks",
+  "sbwtweaks.tooltip.shell_mix": "§6⚙ Shell Mix:",
+  "sbwtweaks.tooltip.shell_type": "§6⚙ Shell Type: %s",
+  "sbwtweaks.tooltip.azimuth": "§2⟳ Azimuth: %s",
+  "sbwtweaks.tooltip.flight_dist": "§2↗ Flight Distance: %s",
+  "sbwtweaks.tooltip.flight_speed": "§2⚡ Flight Speed: %s b/t",
+  "sbwtweaks.tooltip.no_look": "⚠ Camera rotation cancels charge",
 
   "sbwtweaks.hud.active": "\u2620 Barrage | %s/%s remaining | ~%sm %ss",
   "sbwtweaks.hud.cooldown": "\u231b Cooldown | ~%sm %ss",

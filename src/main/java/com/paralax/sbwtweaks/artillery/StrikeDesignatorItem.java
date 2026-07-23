@@ -4,8 +4,12 @@ import com.paralax.sbwtweaks.SbwTweaks;
 import com.paralax.sbwtweaks.artillery.StrikeNbtReader.LockMode;
 import com.paralax.sbwtweaks.artillery.StrikeNbtReader.ParsedStrike;
 import com.paralax.sbwtweaks.artillery.StrikeTracker.BarrageStatus;
+import com.paralax.sbwtweaks.artillery.pattern.ShellMixEntry;
+import com.paralax.sbwtweaks.artillery.pattern.ShellType;
 import com.paralax.sbwtweaks.artillery.pattern.StrikeConfig;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -24,6 +28,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -33,25 +38,31 @@ import java.util.UUID;
 
 /**
  * Non-stackable hold-to-activate artillery strike controller with
- * limited uses, durability bar, and detailed tooltip.
+ * laser targeting beam, limited uses, and detailed tooltip.
  *
  * <h2>Interaction flow</h2>
  * <ol>
- *   <li>Player holds RMB → charge begins (bow-pull animation).</li>
- *   <li>After {@code charge_ticks} → strike fires if uses remain.</li>
- *   <li>Release RMB early → charge cancelled.</li>
- *   <li>Hold RMB on active barrage → cancel charge (if allowed by
- *       {@code cancel_after_percent}).</li>
+ *   <li>Player holds RMB → red laser beam appears from eyes to target block.</li>
+ *   <li>Beam is visible to ALL nearby players via server-sent particles.</li>
+ *   <li>After {@code charge_ticks} → strike fires at the beam's target.</li>
+ *   <li>Release RMB early → beam disappears, charge cancelled.</li>
+ *   <li>If {@code allow_look=0} and player rotates camera → charge cancelled.</li>
+ *   <li>If {@code allow_movement=0} and player moves → charge cancelled.</li>
+ *   <li>Hold RMB on active barrage → yellow beam, cancel charge mode.</li>
  * </ol>
  *
- * <h2>Anti-auto-transition</h2>
- * <p>A 10-tick cooldown is applied after each successful action to force
- * the player to release and re-press RMB.</p>
+ * <h2>Laser beam</h2>
+ * <p>Uses {@link DustParticleOptions} particles spaced every 2 blocks
+ * along the ray from the player's eye position to the targeted block.
+ * A bright {@code ELECTRIC_SPARK} marker is placed at the impact point.
+ * The beam color indicates mode:
+ * <ul>
+ *   <li><b>Red</b> — targeting / charging a new strike</li>
+ *   <li><b>Yellow</b> — cancel mode (cancelling active barrage)</li>
+ * </ul>
  *
- * <h2>Uses system</h2>
- * <p>If {@code max_uses > 0}, each successful fire decrements {@code uses_left}.
- * When exhausted the item stays in inventory but cannot fire. Refilled via
- * {@code /sbwtweaks reload}.</p>
+ * @author paralax
+ * @since 1.0.0
  */
 public class StrikeDesignatorItem extends Item {
 
@@ -59,27 +70,49 @@ public class StrikeDesignatorItem extends Item {
     private static final int MAX_USE_DURATION = 72000;
     private static final int TRANSITION_COOLDOWN = 10;
 
+    /**
+     * Angular threshold in degrees for camera rotation cancellation.
+     * If the player rotates more than this from their initial aim,
+     * the charge is cancelled (when {@code allow_look=0}).
+     */
+    private static final float LOOK_THRESHOLD_DEG = 5.0f;
+
+    /**
+     * How often to render the laser beam (in ticks).
+     * Every 2 ticks balances visual quality and network performance.
+     */
+    private static final int BEAM_RENDER_INTERVAL = 2;
+
+    /**
+     * Distance between particles along the beam (in blocks).
+     */
+    private static final double BEAM_PARTICLE_SPACING = 2.0;
+
+    /**
+     * Maximum number of particles per beam render to prevent lag.
+     */
+    private static final int BEAM_MAX_PARTICLES = 150;
+
+    // --- Beam colors ---
+    private static final DustParticleOptions BEAM_RED = new DustParticleOptions(
+            new Vector3f(1.0f, 0.15f, 0.15f), 0.8f);
+    private static final DustParticleOptions BEAM_YELLOW = new DustParticleOptions(
+            new Vector3f(1.0f, 0.8f, 0.2f), 0.8f);
+
     public StrikeDesignatorItem() {
         super(new Item.Properties().stacksTo(1));
     }
 
     // -------------------------------------------------------------------------
-    // Durability bar — shows uses_left / max_uses
+    // Durability bar
     // -------------------------------------------------------------------------
 
-    /**
-     * Shows the durability bar when the item has limited uses.
-     */
     @Override
     public boolean isBarVisible(@Nonnull ItemStack stack) {
         ParsedStrike p = StrikeNbtReader.read(stack);
         return p != null && p.maxUses() > 0;
     }
 
-    /**
-     * Returns the bar width proportional to remaining uses.
-     * Full bar = all uses available. Empty bar = exhausted.
-     */
     @Override
     public int getBarWidth(@Nonnull ItemStack stack) {
         ParsedStrike p = StrikeNbtReader.read(stack);
@@ -87,27 +120,20 @@ public class StrikeDesignatorItem extends Item {
         return Math.round(13.0f * p.usesLeft() / p.maxUses());
     }
 
-    /**
-     * Returns the bar color: green when full, red when low/empty.
-     */
     @Override
     public int getBarColor(@Nonnull ItemStack stack) {
         ParsedStrike p = StrikeNbtReader.read(stack);
         if (p == null || p.maxUses() <= 0) return 0x00FF00;
         float ratio = (float) p.usesLeft() / p.maxUses();
-        if (ratio > 0.5f) return 0x00FF00;  // green
-        if (ratio > 0.25f) return 0xFFFF00; // yellow
-        return 0xFF0000;                     // red
+        if (ratio > 0.5f) return 0x00FF00;
+        if (ratio > 0.25f) return 0xFFFF00;
+        return 0xFF0000;
     }
 
     // -------------------------------------------------------------------------
-    // Tooltip — shows all parameters and live status
+    // Tooltip
     // -------------------------------------------------------------------------
 
-    /**
-     * Appends detailed configuration, usage info, and live barrage status
-     * to the item tooltip shown when hovering in inventory.
-     */
     @Override
     public void appendHoverText(
             @Nonnull ItemStack stack,
@@ -134,6 +160,52 @@ public class StrikeDesignatorItem extends Item {
         tooltip.add(Component.translatable("sbwtweaks.tooltip.pattern", cfg.pattern().displayName)
                 .withStyle(ChatFormatting.GREEN));
 
+        // --- Ballistic trajectory ---
+        tooltip.add(Component.literal(""));
+        tooltip.add(Component.translatable("sbwtweaks.tooltip.azimuth", cfg.azimuthDisplay())
+                .withStyle(ChatFormatting.DARK_GREEN));
+        tooltip.add(Component.translatable("sbwtweaks.tooltip.flight_dist", cfg.flightDistDisplay())
+                .withStyle(ChatFormatting.DARK_GREEN));
+        tooltip.add(Component.translatable("sbwtweaks.tooltip.flight_speed",
+                        String.format("%.1f", cfg.flightSpeed()))
+                .withStyle(ChatFormatting.DARK_GREEN));
+
+        // --- Burst info ---
+        if (cfg.burstSize() > 1) {
+            tooltip.add(Component.translatable("sbwtweaks.tooltip.burst", cfg.burstSize())
+                    .withStyle(ChatFormatting.AQUA));
+            if (cfg.burstJitterMax() > 0) {
+                tooltip.add(Component.translatable("sbwtweaks.tooltip.burst_jitter",
+                        cfg.burstJitterMin(), cfg.burstJitterMax())
+                        .withStyle(ChatFormatting.DARK_AQUA));
+            }
+        }
+
+        // --- Shell type info ---
+        if (cfg.isMixed()) {
+            tooltip.add(Component.translatable("sbwtweaks.tooltip.shell_mix")
+                    .withStyle(ChatFormatting.GOLD));
+            for (ShellMixEntry e : cfg.shellTypes()) {
+                int pct = (e.weight() * 100) / cfg.totalWeight();
+                String colorSuffix = (e.type() == ShellType.SMOKE && e.hasSmokeColor())
+                        ? " #" + Integer.toHexString(e.effectiveSmokeColor())
+                        : "";
+                tooltip.add(Component.literal(
+                        "  " + e.type().displayName + " " + pct + "%" + colorSuffix)
+                        .withStyle(ChatFormatting.GRAY));
+            }
+        } else {
+            ShellMixEntry primary = cfg.primaryShellType();
+            if (primary.type() != ShellType.HE) {
+                String colorSuffix = (primary.type() == ShellType.SMOKE && primary.hasSmokeColor())
+                        ? " #" + Integer.toHexString(primary.effectiveSmokeColor())
+                        : "";
+                tooltip.add(Component.translatable("sbwtweaks.tooltip.shell_type",
+                        primary.type().displayName + colorSuffix)
+                        .withStyle(ChatFormatting.GOLD));
+            }
+        }
+
         // --- Timing ---
         tooltip.add(Component.translatable("sbwtweaks.tooltip.charge", p.chargeTicks() / 20.0)
                 .withStyle(ChatFormatting.YELLOW));
@@ -149,8 +221,14 @@ public class StrikeDesignatorItem extends Item {
             tooltip.add(Component.translatable("sbwtweaks.tooltip.cooldown", p.cooldown() / 20.0)
                     .withStyle(ChatFormatting.GRAY));
         }
+
+        // --- Restrictions ---
         if (!p.allowMovement()) {
             tooltip.add(Component.translatable("sbwtweaks.tooltip.no_movement")
+                    .withStyle(ChatFormatting.DARK_RED));
+        }
+        if (!p.allowLook()) {
+            tooltip.add(Component.translatable("sbwtweaks.tooltip.no_look")
                     .withStyle(ChatFormatting.DARK_RED));
         }
 
@@ -187,7 +265,7 @@ public class StrikeDesignatorItem extends Item {
                     .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
         }
 
-        // --- UUID (for /sbwtweaks reload targeting) ---
+        // --- UUID ---
         tooltip.add(Component.literal(""));
         tooltip.add(Component.translatable("sbwtweaks.tooltip.uuid",
                         StrikeNbtReader.shortUUID(strikeUUID))
@@ -198,9 +276,6 @@ public class StrikeDesignatorItem extends Item {
     // Hold-to-use mechanics
     // -------------------------------------------------------------------------
 
-    /**
-     * Called when player presses RMB. Validates state and begins use action.
-     */
     @Override
     @Nonnull
     public InteractionResultHolder<ItemStack> use(
@@ -215,7 +290,6 @@ public class StrikeDesignatorItem extends Item {
             return InteractionResultHolder.consume(stack);
         }
 
-        // Prevent auto-transition between actions
         if (player.getCooldowns().isOnCooldown(this)) {
             return InteractionResultHolder.fail(stack);
         }
@@ -232,7 +306,7 @@ public class StrikeDesignatorItem extends Item {
         boolean barrageActive = StrikeTracker.isActive(strikeUUID);
         long tick = ArtilleryStrikeHandler.getServerTick();
 
-        // --- Exhausted ---
+        // --- Check exhausted ---
         if (parsed.isExhausted()) {
             player.displayClientMessage(
                     Component.translatable("sbwtweaks.strike.exhausted")
@@ -240,52 +314,53 @@ public class StrikeDesignatorItem extends Item {
             return InteractionResultHolder.fail(stack);
         }
 
-        // --- Active barrage: attempt cancel ---
+        // --- Active barrage: enter cancel mode or block ---
         if (barrageActive) {
-            if (parsed.cancelTicks() <= 0) {
-                sendBlockedBarrage(player, strikeUUID);
-                return InteractionResultHolder.fail(stack);
-            }
+            boolean barrageBlocks = switch (parsed.lockMode()) {
+                case BARRAGE, BOTH -> true;
+                case COOLDOWN -> false;
+            };
 
-            // Check cancel_after_percent threshold
-            if (parsed.cancelAfterPercent() > 0) {
-                Optional<BarrageStatus> stOpt = StrikeTracker.getStatus(strikeUUID, tick);
-                if (stOpt.isPresent()) {
-                    int donePct = (stOpt.get().shellsProcessed() * 100) / stOpt.get().totalShells();
-                    if (donePct < parsed.cancelAfterPercent()) {
-                        player.displayClientMessage(
-                                Component.translatable("sbwtweaks.strike.cancel_too_early",
-                                        parsed.cancelAfterPercent(), donePct)
-                                        .withStyle(ChatFormatting.RED), true);
-                        return InteractionResultHolder.fail(stack);
+            if (barrageBlocks) {
+                if (parsed.cancelTicks() <= 0) {
+                    sendBlockedBarrage(player, strikeUUID);
+                    return InteractionResultHolder.fail(stack);
+                }
+
+                if (parsed.cancelAfterPercent() > 0) {
+                    Optional<BarrageStatus> stOpt = StrikeTracker.getStatus(strikeUUID, tick);
+                    if (stOpt.isPresent()) {
+                        int donePct = (stOpt.get().shellsProcessed() * 100) / stOpt.get().totalShells();
+                        if (donePct < parsed.cancelAfterPercent()) {
+                            player.displayClientMessage(
+                                    Component.translatable("sbwtweaks.strike.cancel_too_early",
+                                            parsed.cancelAfterPercent(), donePct)
+                                            .withStyle(ChatFormatting.RED), true);
+                            return InteractionResultHolder.fail(stack);
+                        }
                     }
                 }
-            }
 
-            player.startUsingItem(hand);
-            return InteractionResultHolder.consume(stack);
+                player.startUsingItem(hand);
+                return InteractionResultHolder.consume(stack);
+            }
         }
 
-        // --- No barrage: check cooldown ---
+        // --- Cooldown ALWAYS blocks (BUG FIX) ---
         boolean onCooldown = StrikeCooldownTracker.isOnCooldown(strikeUUID, tick);
-        boolean blocked = switch (parsed.lockMode()) {
-            case BARRAGE -> false;
-            case COOLDOWN -> onCooldown;
-            case BOTH -> onCooldown;
-        };
-
-        if (blocked) {
+        if (onCooldown) {
             sendBlockedCooldown(player, strikeUUID);
             return InteractionResultHolder.fail(stack);
         }
 
-        // --- Instant activation ---
+        // --- Instant fire (no charge) ---
         if (parsed.chargeTicks() <= 0) {
             executeStrike(player, parsed, stack, level);
             player.getCooldowns().addCooldown(this, TRANSITION_COOLDOWN);
             return InteractionResultHolder.consume(stack);
         }
 
+        // --- Begin charge ---
         player.startUsingItem(hand);
         return InteractionResultHolder.consume(stack);
     }
@@ -303,7 +378,15 @@ public class StrikeDesignatorItem extends Item {
 
     /**
      * Called every tick while the player holds RMB.
-     * Handles movement check, progress display, and completion.
+     *
+     * <p>Handles:
+     * <ul>
+     *   <li>Movement check (if {@code allow_movement=0})</li>
+     *   <li>Camera rotation check (if {@code allow_look=0})</li>
+     *   <li>Laser beam particle rendering</li>
+     *   <li>Charge progress display</li>
+     *   <li>Charge completion → fire or cancel</li>
+     * </ul>
      */
     @Override
     public void onUseTick(
@@ -325,12 +408,23 @@ public class StrikeDesignatorItem extends Item {
 
         if (requiredTicks <= 0) return;
 
+        // --- Initialize tracking on first tick ---
+        if (ticksUsed <= 1) {
+            ChargeTracker.start(player.getUUID(), player.position(),
+                    player.getYRot(), player.getXRot());
+        }
+
+        ChargeTracker.ChargeState state = ChargeTracker.getState(player.getUUID());
+        if (state == null) {
+            // Should not happen, but guard against it
+            ChargeTracker.start(player.getUUID(), player.position(),
+                    player.getYRot(), player.getXRot());
+            state = ChargeTracker.getState(player.getUUID());
+        }
+
         // --- Movement check ---
         if (!parsed.allowMovement() && ticksUsed > 1) {
-            ChargeTracker.ChargeState state = ChargeTracker.getState(player.getUUID());
-            if (state == null) {
-                ChargeTracker.start(player.getUUID(), player.position());
-            } else if (state.startPos().distanceToSqr(player.position()) > 0.25) {
+            if (state.startPos().distanceToSqr(player.position()) > 0.25) {
                 player.stopUsingItem();
                 ChargeTracker.cancel(player.getUUID());
                 player.displayClientMessage(
@@ -340,13 +434,36 @@ public class StrikeDesignatorItem extends Item {
             }
         }
 
+        // --- Camera rotation check ---
+        if (!parsed.allowLook() && ticksUsed > 1) {
+            if (ChargeTracker.hasLookChanged(state,
+                    player.getYRot(), player.getXRot(), LOOK_THRESHOLD_DEG)) {
+                player.stopUsingItem();
+                ChargeTracker.cancel(player.getUUID());
+                player.displayClientMessage(
+                        Component.translatable("sbwtweaks.strike.charge.looked")
+                                .withStyle(ChatFormatting.RED), true);
+                return;
+            }
+        }
+
+        // --- Laser beam rendering ---
+        if (level instanceof ServerLevel serverLevel && ticksUsed % BEAM_RENDER_INTERVAL == 0) {
+            Vec3 beamTarget = resolveTarget(player, level);
+            if (beamTarget != null) {
+                renderLaserBeam(serverLevel, player, beamTarget, isCancelMode);
+            }
+        }
+
         // --- Progress feedback ---
         int percent = Math.min(100, (ticksUsed * 100) / requiredTicks);
         int secLeft = Math.max(0, (requiredTicks - ticksUsed + 19) / 20);
 
         player.displayClientMessage(
                 Component.translatable(
-                        isCancelMode ? "sbwtweaks.strike.cancel_charging" : "sbwtweaks.strike.charge.charging",
+                        isCancelMode
+                                ? "sbwtweaks.strike.cancel_charging"
+                                : "sbwtweaks.strike.charge.charging",
                         percent, secLeft)
                         .withStyle(isCancelMode ? ChatFormatting.YELLOW : ChatFormatting.AQUA),
                 true);
@@ -390,12 +507,60 @@ public class StrikeDesignatorItem extends Item {
     }
 
     // -------------------------------------------------------------------------
-    // Strike execution
+    // Laser beam rendering
     // -------------------------------------------------------------------------
 
     /**
-     * Validates final conditions, consumes a use, and fires the strike.
+     * Sends particles along a line from the player's eyes to the target,
+     * visible to ALL nearby players via {@link ServerLevel#sendParticles}.
+     *
+     * <p>Particle spacing is {@link #BEAM_PARTICLE_SPACING} blocks. The beam
+     * is capped at {@link #BEAM_MAX_PARTICLES} to prevent network lag.
+     *
+     * <p>A bright impact marker ({@code ELECTRIC_SPARK}) is placed at the
+     * target point for visibility.
+     *
+     * @param level        the server level
+     * @param player       the player aiming the designator
+     * @param target       the target block position
+     * @param isCancelMode {@code true} to use yellow beam (cancel mode)
      */
+    private static void renderLaserBeam(
+            @Nonnull ServerLevel level,
+            @Nonnull Player player,
+            @Nonnull Vec3 target,
+            boolean isCancelMode) {
+
+        Vec3 start = player.getEyePosition();
+        Vec3 toTarget = target.subtract(start);
+        double distance = toTarget.length();
+
+        if (distance < 1.0) return;
+
+        Vec3 step = toTarget.normalize().scale(BEAM_PARTICLE_SPACING);
+        int stepCount = (int) (distance / BEAM_PARTICLE_SPACING);
+        stepCount = Math.min(stepCount, BEAM_MAX_PARTICLES);
+
+        DustParticleOptions dust = isCancelMode ? BEAM_YELLOW : BEAM_RED;
+
+        // --- Beam particles along the ray ---
+        Vec3 pos = start;
+        for (int i = 0; i < stepCount; i++) {
+            pos = pos.add(step);
+            level.sendParticles(dust, pos.x, pos.y, pos.z,
+                    1, 0, 0, 0, 0);
+        }
+
+        // --- Impact marker: bright sparks at the target ---
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                target.x, target.y + 0.1, target.z,
+                5, 0.15, 0.15, 0.15, 0.02);
+    }
+
+    // -------------------------------------------------------------------------
+    // Strike execution
+    // -------------------------------------------------------------------------
+
     private static void executeStrike(
             Player player, ParsedStrike parsed, ItemStack stack, Level level) {
 
@@ -418,7 +583,6 @@ public class StrikeDesignatorItem extends Item {
             return;
         }
 
-        // Consume one use
         int remaining = StrikeNbtReader.consumeUse(stack);
 
         UUID strikeUUID = parsed.strikeUUID();
@@ -434,7 +598,6 @@ public class StrikeDesignatorItem extends Item {
                     strikeUUID, ArtilleryStrikeHandler.getServerTick(), parsed.cooldown());
         }
 
-        // Fire feedback with uses info
         StrikeConfig cfg = parsed.config();
         Component usesInfo = (remaining >= 0)
                 ? Component.translatable("sbwtweaks.strike.fired_uses",
@@ -451,14 +614,16 @@ public class StrikeDesignatorItem extends Item {
                 SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 2.0f, 0.5f);
 
         SbwTweaks.LOGGER.info(
-                "[SBW Tweaks] Player '{}' fired strike UUID={} at ({},{},{}) shells={} usesLeft={}",
+                "[SBW Tweaks] Player '{}' fired strike UUID={} at ({},{},{}) "
+                + "shells={} az={} dist={} usesLeft={}",
                 player.getName().getString(), strikeUUID,
                 (int) target.x, (int) target.y, (int) target.z,
-                cfg.shellCount(), remaining);
+                cfg.shellCount(), cfg.azimuthDisplay(),
+                cfg.flightDistDisplay(), remaining);
     }
 
     // -------------------------------------------------------------------------
-    // Blocked feedback (action bar — one-time, not spamming)
+    // Blocked feedback
     // -------------------------------------------------------------------------
 
     private static void sendBlockedBarrage(Player player, UUID strikeUUID) {

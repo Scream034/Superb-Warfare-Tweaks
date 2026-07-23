@@ -5,7 +5,7 @@ plugins {
 }
 
 group = 'com.paralax.sbwtweaks'
-version = '1.0.0'
+version = '1.1.0'
 
 base {
     archivesName = 'sbw-tweaks'
@@ -34,18 +34,61 @@ minecraft {
 }
 
 repositories {
+    mavenCentral()
     flatDir {
         dirs 'libs'
+    }
+    maven {
+        name = "Kotlin for Forge"
+        url = uri("https://thedarkcolour.github.io/KotlinForForge/")
+    }
+    maven {
+        name = "GeckoLib"
+        url = uri("https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/")
+        content {
+            includeGroupByRegex("software\\.bernie.*")
+            includeGroup("com.eliotlash.mclib")
+        }
+    }
+    maven {
+        name = "Curios"
+        url = uri("https://maven.theillusivec4.top/")
+        content {
+            includeGroup("top.theillusivec4.curios")
+        }
+    }
+    maven {
+        name = "Shedaniel (Cloth Config)"
+        url = uri("https://maven.shedaniel.me/")
+        content {
+            includeGroup("me.shedaniel.cloth")
+        }
+    }
+    maven {
+        name = "JitPack (SimpleBedrockModel)"
+        url = uri("https://jitpack.io")
+        content {
+            includeGroup("com.github.mcmodderanchor")
+        }
     }
 }
 
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.4.10'
-    compileOnly name: 'superbwarfare-0.8.9-final-mc1.20.1-6effe4385-all'
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    // Local mod dependency from flatDir with explicit group coordinate required by fg.deobf
+    implementation fg.deobf('blank:superbwarfare:0.8.9.1-all')
+
+    // Mandatory runtime dependencies
+    implementation 'thedarkcolour:kotlinforforge:4.11.0'
+    implementation fg.deobf('software.bernie.geckolib:geckolib-forge-1.20.1:4.4.6')
+    implementation fg.deobf('com.eliotlash.mclib:mclib:20')
+    implementation fg.deobf('top.theillusivec4.curios:curios-forge:5.14.1+1.20.1')
+    implementation fg.deobf('me.shedaniel.cloth:cloth-config-forge:11.1.118')
+    implementation fg.deobf('com.github.mcmodderanchor:simplebedrockmodel:2.4.12-forge-mc1.20.1')
 }
 
-// Манифест jar — регистрирует mixin конфиг (важно для Forge 1.20.1!)
 jar {
     manifest {
         attributes([
@@ -60,7 +103,6 @@ jar {
     }
 }
 
-// Путь к SRG маппингам для Mixin annotation processor
 afterEvaluate {
     tasks.withType(JavaCompile).configureEach {
         options.compilerArgs += [
@@ -87,7 +129,7 @@ tasks.named('processResources', ProcessResources).configure {
         mod_license            : 'MIT',
         mod_version            : project.version,
         mod_authors            : 'paralax034',
-        mod_description        : 'Adds muzzle flash dynamic lights to Superb Warfare.'
+        mod_description        : 'Adds artillery to Superb Warfare.'
     ]
     inputs.properties replaceProperties
 
